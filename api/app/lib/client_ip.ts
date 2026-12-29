@@ -221,5 +221,17 @@ export function resolveClientIp(input: ResolveClientIpInput): string | null {
  * concernées partagent la même clé : on préfère limiter trop que pas assez.
  */
 export function rateLimitKey(scope: string, ip: string | null): string {
-  return `${scope}:${ip ?? 'unknown'}`
+  return `${scope}:${ip ? quotaSubject(ip) : 'unknown'}`
+}
+
+/**
+ * Un abonné IPv6 dispose d'un /64 entier : compter par adresse lui offrirait
+ * un quota neuf à chaque requête. On compte donc par préfixe /64.
+ */
+function quotaSubject(ip: string): string {
+  if (!ipaddr.IPv6.isValid(ip)) {
+    return ip
+  }
+  const prefix = ipaddr.IPv6.parse(ip).parts.slice(0, 4)
+  return `${prefix.map((part) => part.toString(16)).join(':')}::/64`
 }

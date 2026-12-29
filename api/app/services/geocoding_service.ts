@@ -110,11 +110,9 @@ export class HttpBanClient implements BanClient {
       }
     }
 
-    if (lastError) {
-      logger.warn({ err: lastError }, 'Géocodage BAN indisponible, repli en cours')
-    }
-
-    return null
+    // Panne (réseau, 5xx) ≠ « aucun résultat » : on lève pour que l'appelant
+    // ne mette pas en cache 90 jours un repli dû à une panne passagère.
+    throw lastError
   }
 }
 
@@ -217,6 +215,7 @@ export class GeocodingService {
     /* 2 — BAN ----------------------------------------------------------- */
     const query = [input.address, input.city].filter(Boolean).join(' ').trim()
     let feature: BanFeature | null = null
+    let banFailed = false
 
     try {
       feature = await this.ban.search({ q: query, postcode: input.postalCode, limit: 1 })
@@ -225,6 +224,7 @@ export class GeocodingService {
       // l'estimation qu'une panne réseau réelle.
       logger.warn({ err: error }, 'Client BAN en erreur, repli sur le centroïde communal')
       feature = null
+      banFailed = true
     }
 
     if (feature) {
@@ -256,7 +256,10 @@ export class GeocodingService {
 
     // Le repli est mis en cache lui aussi : sans cela, une adresse
     // introuvable interrogerait la BAN à chaque tentative de l'utilisateur.
-    await this.#writeCache(queryHash, input, fallback)
+    // Sauf si la BAN était en panne : ce repli-là ne dit rien de l'adresse.
+    if (!banFailed) {
+      await this.#writeCache(queryHash, input, fallback)
+    }
 
     return fallback
   }

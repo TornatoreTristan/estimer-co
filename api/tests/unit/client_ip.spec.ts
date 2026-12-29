@@ -188,6 +188,18 @@ test.group('IP | clé de rate limiting', () => {
     assert.notEqual(rateLimitKey('geocode', '1.1.1.1'), rateLimitKey('global', '1.1.1.1'))
   })
 
+  test('deux adresses IPv6 du même /64 partagent un quota', ({ assert }) => {
+    // Sinon un seul abonné IPv6 contourne tous les quotas en changeant d'adresse.
+    assert.equal(
+      rateLimitKey('lead', '2001:db8:1:2:aaaa::1'),
+      rateLimitKey('lead', '2001:db8:1:2:bbbb::2')
+    )
+    assert.notEqual(
+      rateLimitKey('lead', '2001:db8:1:2::1'),
+      rateLimitKey('lead', '2001:db8:1:3::1')
+    )
+  })
+
   test('une IP indéterminable partage une clé commune, donc la limite la plus stricte', ({
     assert,
   }) => {
