@@ -191,6 +191,10 @@ test.group('Géocodage | service (ne rejette jamais)', (group) => {
     assert.equal(result.source, 'commune-centroid')
     assert.equal(result.cityCode, '75102')
     assert.equal(result.lon, 2.34)
+
+    // Une panne passagère ne doit pas figer le repli 90 jours dans le cache.
+    const cached = await db.from('geocode_cache').count('* as total').first()
+    assert.equal(Number(cached?.total), 0)
   })
 
   test('un score trop faible déclenche aussi le repli communal', async ({ assert }) => {
